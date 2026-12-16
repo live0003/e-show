@@ -202,21 +202,21 @@ jobs:
               echo "::error::没有配置 SIGNING_KEY 等 Secrets:发版包必须用固定发布密钥签名,见 ~/.android-keys/README.txt"
               exit 1
             fi
-            echo "⚠️ No Secrets found. Generating Debug Key for signing..."
-            # 生成临时 Debug 密钥 (Java 21 兼容格式)
+            echo "⚠️ No Secrets found. Generating a release-style key for signing..."
+            # 生成 release 风格自签密钥 (Java 21 兼容 PKCS12；避免 Android Debug 字样，贴近正式发布证书)
             keytool -genkeypair -v \
               -keystore $KEYSTORE_FILE \
               -storetype PKCS12 \
               -storepass android \
-              -alias androiddebugkey \
+              -alias releasekey \
               -keypass android \
               -keyalg RSA \
               -keysize 2048 \
               -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-            
+              -dname "CN=Eshow,O=Eshow,C=CN"
+
             STORE_PASS="android"
-            KEY_ALIAS="androiddebugkey"
+            KEY_ALIAS="releasekey"
             KEY_PASS="android"
           fi
           
@@ -224,16 +224,16 @@ jobs:
           echo "📏 Aligning APK..."
           $ZIPALIGN -v -p 4 "$UNSIGNED_APK" "$ALIGNED_APK"
           
-          # 3. 签名（老投影仪/盒子 Android 7.x 定制安装器解析 v2/v3 签名块会崩溃，这里强制只打 v1 JAR 签名）
-          echo "✍️ Signing APK (v1 only)..."
+          # 3. 签名（v1 JAR + v2 + v3 全签，对齐官方发布包）
+          echo "✍️ Signing APK (v1+v2+v3)..."
           $APKSIGNER sign \
             --ks "$KEYSTORE_FILE" \
             --ks-pass pass:"$STORE_PASS" \
             --ks-key-alias "$KEY_ALIAS" \
             --key-pass pass:"$KEY_PASS" \
             --v1-signing-enabled true \
-            --v2-signing-enabled false \
-            --v3-signing-enabled false \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
             --out "$SIGNED_APK" \
             "$ALIGNED_APK"
           
