@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="referrer" content="no-referrer">
+<title>E视界 - 选择服务器</title>
+<style>
+  :root{ color-scheme: dark; }
+  *{ box-sizing:border-box; margin:0; padding:0; }
+  html,body{ height:100%; }
+  body{
+    background:#141414; color:#eee;
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    display:flex; align-items:center; justify-content:center; padding:24px;
+  }
+  .card{ width:100%; max-width:480px; background:#1e1e1e; border-radius:16px; padding:28px; }
+  h1{ font-size:22px; margin-bottom:6px; }
+  .sub{ color:#999; font-size:14px; margin-bottom:20px; }
+  label{ display:block; font-size:13px; color:#bbb; margin-bottom:8px; }
+  input{
+    width:100%; padding:13px 14px; font-size:16px; border-radius:10px;
+    border:1px solid #333; background:#111; color:#eee; outline:none;
+  }
+  input:focus{ border-color:#4f8cff; }
+  .row{ display:flex; gap:12px; margin-top:18px; }
+  button{
+    flex:1; padding:13px; font-size:16px; border:0; border-radius:10px; cursor:pointer;
+  }
+  .primary{ background:#4f8cff; color:#fff; }
+  .primary:focus{ outline:2px solid #9ec2ff; }
+  .ghost{ background:#2c2c2c; color:#ccc; }
+  .status{ margin-top:14px; font-size:14px; min-height:20px; }
+  .ok{ color:#4caf50; } .err{ color:#ff6b6b; }
+  .hint{ margin-top:16px; font-size:12px; color:#777; line-height:1.6; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>E视界</h1>
+  <div class="sub">选择要连接的服务器地址</div>
+  <label for="server">服务器地址</label>
+  <input id="server" type="text" inputmode="url" autocomplete="off" spellcheck="false"
+         placeholder="http://192.168.31.128:2999">
+  <div class="row">
+    <button id="btnConnect" class="primary">连接</button>
+    <button id="btnClear" class="ghost">清除</button>
+  </div>
+  <div id="status" class="status"></div>
+  <div class="hint">地址保存在本机；卸载应用会清空。电视/盒子需与服务器在同一局域网。</div>
+</div>
+<script>
+(function(){
+  var DEFAULT_SERVER = 'http://192.168.31.128:2999';
+  var KEY = 'donggua_server';
+  var input = document.getElementById('server');
+  var status = document.getElementById('status');
+  var btnConnect = document.getElementById('btnConnect');
+  var btnClear = document.getElementById('btnClear');
+
+  function norm(v){
+    v = (v||'').trim().replace(/\/+$/,'');
+    if(!v) return '';
+    if(!/^https?:\/\//i.test(v)) v = 'http://' + v;
+    return v;
+  }
+  function readSaved(){
+    try { return localStorage.getItem(KEY) || ''; } catch(e){ return ''; }
+  }
+  function save(v){ try { localStorage.setItem(KEY, v); } catch(e){} }
+  function clearSaved(){ try { localStorage.removeItem(KEY); } catch(e){} }
+  function setStatus(msg, cls){ status.className = 'status ' + (cls||''); status.textContent = msg; }
+
+  // 启动：之前配置过就直连，否则停在表单（输入框回填默认地址）
+  var saved = readSaved();
+  if(saved){
+    input.value = saved;
+    connectTo(saved);
+  } else {
+    input.value = DEFAULT_SERVER;
+  }
+
+  function connectTo(base){
+    setStatus('正在连接…', '');
+    var xhr = new XMLHttpRequest();
+    var url = base + '/api/config';
+    xhr.open('GET', url, true);
+    xhr.timeout = 6000;
+    xhr.setRequestHeader('Accept','application/json');
+    var done = false;
+    xhr.onload = function(){
+      if(done) return; done = true;
+      if(xhr.status >= 200 && xhr.status < 300){
+        save(base);
+        location.href = base;
+      } else {
+        setStatus('服务器返回异常（HTTP ' + xhr.status + '），请检查地址', 'err');
+      }
+    };
+    xhr.onerror = function(){ if(!done){ done=true; setStatus('连不上，请检查地址与网络', 'err'); } };
+    xhr.ontimeout = function(){ if(!done){ done=true; setStatus('连接超时，请检查地址与网络', 'err'); } };
+    xhr.send();
+  }
+
+  btnConnect.onclick = function(){
+    var base = norm(input.value);
+    if(!base){ setStatus('请填写服务器地址', 'err'); return; }
+    input.value = base;
+    connectTo(base);
+  };
+  btnClear.onclick = function(){
+    clearSaved();
+    input.value = DEFAULT_SERVER;
+    setStatus('已清除保存的地址', '');
+  };
+  input.onkeydown = function(e){ if(e && e.keyCode === 13){ btnConnect.onclick(); } };
+})();
+</script>
+</body>
+</html>

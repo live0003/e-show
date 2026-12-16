@@ -2,6 +2,16 @@
 <html lang="zh-CN">
 
 <head>
+    <!-- 仅原生 App 内分流到内置服务器选择页；浏览器/后端访问保持原样 -->
+    <script>
+        (function () {
+            try {
+                var isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+                if (!isNative && /Capacitor/i.test(navigator.userAgent || '')) isNative = true;
+                if (isNative) location.replace('app-setup.html');
+            } catch (e) { }
+        })();
+    </script>
     <meta charset="UTF-8">
     <meta name="viewport"
         content="width=device-width, initial-scale=1.0, viewport-fit=cover">

@@ -68,10 +68,10 @@ jobs:
         run: |
           echo "📝 Applying manual configuration..."
           
-          # 1. 修改 capacitor.config.json (server URL + appName)
+          # 1. 修改 capacitor.config.json (仅 appName；服务器地址由 App 内置引导页在运行时填写，不写死)
           tmp=$(mktemp)
-          jq --arg url "${{ inputs.server_url }}" --arg name "${{ inputs.app_name }}" \
-             '.server.url = $url | .appName = $name' capacitor.config.json > "$tmp" && mv "$tmp" capacitor.config.json
+          jq --arg name "${{ inputs.app_name }}" \
+             '.appName = $name' capacitor.config.json > "$tmp" && mv "$tmp" capacitor.config.json
           
           # 2. 修改 Android 原生文件 (capacitor sync 不会传播这些字段)
           STRINGS_FILE="android/app/src/main/res/values/strings.xml"
