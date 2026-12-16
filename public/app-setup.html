@@ -32,6 +32,8 @@
   .ghost{ background:#2c2c2c; color:#ccc; }
   .status{ margin-top:14px; font-size:14px; min-height:20px; }
   .ok{ color:#4caf50; } .err{ color:#ff6b6b; }
+  .fallback{ margin-top:12px; }
+  .fallback button{ background:transparent; border:1px solid #4f8cff; color:#4f8cff; }
   .hint{ margin-top:16px; font-size:12px; color:#777; line-height:1.6; }
 </style>
 </head>
@@ -47,6 +49,9 @@
     <button id="btnClear" class="ghost">清除</button>
   </div>
   <div id="status" class="status"></div>
+  <div id="fallback" class="fallback" style="display:none">
+    <button id="btnForce">探测失败，仍要进入该地址</button>
+  </div>
   <div class="hint">地址保存在本机；卸载应用会清空。电视/盒子需与服务器在同一局域网。</div>
 </div>
 <script>
@@ -57,6 +62,8 @@
   var status = document.getElementById('status');
   var btnConnect = document.getElementById('btnConnect');
   var btnClear = document.getElementById('btnClear');
+  var fallback = document.getElementById('fallback');
+  var btnForce = document.getElementById('btnForce');
 
   function norm(v){
     v = (v||'').trim().replace(/\/+$/,'');
@@ -64,56 +71,60 @@
     if(!/^https?:\/\//i.test(v)) v = 'http://' + v;
     return v;
   }
-  function readSaved(){
-    try { return localStorage.getItem(KEY) || ''; } catch(e){ return ''; }
-  }
+  function readSaved(){ try { return localStorage.getItem(KEY) || ''; } catch(e){ return ''; } }
   function save(v){ try { localStorage.setItem(KEY, v); } catch(e){} }
   function clearSaved(){ try { localStorage.removeItem(KEY); } catch(e){} }
   function setStatus(msg, cls){ status.className = 'status ' + (cls||''); status.textContent = msg; }
 
-  // 启动：之前配置过就直连，否则停在表单（输入框回填默认地址）
-  var saved = readSaved();
-  if(saved){
-    input.value = saved;
-    connectTo(saved);
-  } else {
-    input.value = DEFAULT_SERVER;
+  function go(base){
+    save(base);
+    location.href = base;
   }
 
-  function connectTo(base){
+  function probe(base){
     setStatus('正在连接…', '');
+    fallback.style.display = 'none';
     var xhr = new XMLHttpRequest();
-    var url = base + '/api/config';
-    xhr.open('GET', url, true);
+    xhr.open('GET', base + '/api/config', true);
     xhr.timeout = 6000;
     xhr.setRequestHeader('Accept','application/json');
     var done = false;
     xhr.onload = function(){
       if(done) return; done = true;
-      if(xhr.status >= 200 && xhr.status < 300){
-        save(base);
-        location.href = base;
-      } else {
-        setStatus('服务器返回异常（HTTP ' + xhr.status + '），请检查地址', 'err');
-      }
+      if(xhr.status >= 200 && xhr.status < 300){ go(base); }
+      else { fail('服务器返回异常（HTTP ' + xhr.status + '）'); }
     };
-    xhr.onerror = function(){ if(!done){ done=true; setStatus('连不上，请检查地址与网络', 'err'); } };
-    xhr.ontimeout = function(){ if(!done){ done=true; setStatus('连接超时，请检查地址与网络', 'err'); } };
+    xhr.onerror = function(){ if(!done){ done=true; fail('连不上，请检查地址与网络'); } };
+    xhr.ontimeout = function(){ if(!done){ done=true; fail('连接超时，请检查地址与网络'); } };
     xhr.send();
   }
+  function fail(msg){
+    setStatus(msg, 'err');
+    fallback.style.display = 'block';
+  }
 
-  btnConnect.onclick = function(){
+  function connectFromInput(){
     var base = norm(input.value);
     if(!base){ setStatus('请填写服务器地址', 'err'); return; }
     input.value = base;
-    connectTo(base);
-  };
+    probe(base);
+  }
+
+  btnConnect.onclick = connectFromInput;
+  btnForce.onclick = function(){ go(norm(input.value)); };
   btnClear.onclick = function(){
     clearSaved();
     input.value = DEFAULT_SERVER;
     setStatus('已清除保存的地址', '');
+    fallback.style.display = 'none';
   };
-  input.onkeydown = function(e){ if(e && e.keyCode === 13){ btnConnect.onclick(); } };
+  input.onkeydown = function(e){ if(e && e.keyCode === 13){ connectFromInput(); } };
+
+  // 启动：已保存用已存，否则用默认地址，并自动尝试连接
+  var saved = readSaved();
+  var initial = saved || DEFAULT_SERVER;
+  input.value = initial;
+  probe(initial);
 })();
 </script>
 </body>

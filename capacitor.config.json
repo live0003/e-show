@@ -3,7 +3,13 @@
     "appName": "E视界",
     "webDir": "public",
     "server": {
-        "cleartext": true
+        "cleartext": true,
+        "androidScheme": "http",
+        "allowNavigation": [
+            "192.168.31.128",
+            "localhost",
+            "127.0.0.1"
+        ]
     },
     "plugins": {
         "SystemBars": {
