@@ -224,13 +224,16 @@ jobs:
           echo "📏 Aligning APK..."
           $ZIPALIGN -v -p 4 "$UNSIGNED_APK" "$ALIGNED_APK"
           
-          # 3. 签名
-          echo "✍️ Signing APK..."
+          # 3. 签名（老投影仪/盒子 Android 7.x 定制安装器解析 v2/v3 签名块会崩溃，这里强制只打 v1 JAR 签名）
+          echo "✍️ Signing APK (v1 only)..."
           $APKSIGNER sign \
             --ks "$KEYSTORE_FILE" \
             --ks-pass pass:"$STORE_PASS" \
             --ks-key-alias "$KEY_ALIAS" \
             --key-pass pass:"$KEY_PASS" \
+            --v1-signing-enabled true \
+            --v2-signing-enabled false \
+            --v3-signing-enabled false \
             --out "$SIGNED_APK" \
             "$ALIGNED_APK"
           
